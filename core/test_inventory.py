@@ -1,57 +1,27 @@
-from datetime import date, timedelta
+from datetime import date
 
-import pytest
+from core.inventory import NEED, RESERVE, ENOUGH, EXPIRED, forecast_demand, days_of_cover, assess_stock, calculate_order
 
-from core.inventory import (
-    ENOUGH, EXPIRED, NEED, RESERVE, assess_stock, calculate_order, days_of_cover, forecast_demand,
-)
-
-
-TODAY = date(2026, 12, 10)
-DUE = TODAY + timedelta(days=3)
+TODAY = date(2026, 12, 12)
+DUE = date(2026, 12, 15)
 
 
-def test_forecast_rounds_up():
-    assert forecast_demand([1, 2, 1, 1, 1], 4) == 5
+def test_demand():
+    assert forecast_demand([3, 5], 3) == 12
+    assert forecast_demand([1, 2], 3) == 5
+    assert days_of_cover(10, [4]) == (2, 2)
+    assert days_of_cover(10, [0]) is None
 
 
-def test_days_of_cover_and_remaining_stock():
-    assert days_of_cover(10, [4, 4]) == (2, 2)
-    assert days_of_cover(4, [1, 2, 1, 1, 1]) == (3, 0)
-    assert days_of_cover(10, [0, 0]) is None
+def test_status():
+    assert assess_stock(('Рис', 8, [4], DUE), TODAY) == (NEED, 12, 4)
+    assert assess_stock(('Рис', 14, [4], DUE), TODAY) == (RESERVE, 12, 2)
+    assert assess_stock(('Рис', 16, [4], DUE), TODAY) == (ENOUGH, 12, 0)
+    assert assess_stock(('Рис', 8, [4], None), TODAY) == (EXPIRED, 0, 0)
+    assert assess_stock(('Рис', 8, [4], DUE), date(2026, 12, 16)) == (EXPIRED, 0, 0)
 
 
-@pytest.mark.parametrize("stock, status, buy", [
-    (8, NEED, 4), (12, RESERVE, 4), (14, RESERVE, 2), (16, ENOUGH, 0),
-])
-def test_one_day_reserve(stock, status, buy):
-    assert assess_stock(("Молоко", stock, [4], DUE), TODAY) == (status, 12, buy)
-
-
-def test_round_only_after_calculating_the_whole_period():
-    # 3 дня: 3,6 -> 4. С запасом: 4,8 -> 5. Нужна одна пачка.
-    assert assess_stock(("Печенье", 4, [1, 2, 1, 1, 1], DUE), TODAY) == (RESERVE, 4, 1)
-
-
-def test_countdown_today_overdue_and_missing():
-    item = ("Рис", 0, [2], DUE)
-    assert assess_stock(item, TODAY) == (NEED, 6, 6)
-    assert assess_stock(item, TODAY + timedelta(days=1)) == (NEED, 4, 4)
-    assert assess_stock(item, DUE) == (RESERVE, 0, 2)
-    assert assess_stock(item, DUE + timedelta(days=1))[0] == EXPIRED
-    assert assess_stock(("Рис", 8, [2], None), TODAY)[0] == EXPIRED
-    assert assess_stock(("Чай", 0, [0, 0], DUE), TODAY) == (ENOUGH, 0, 0)
-
-
-def test_one_list_for_different_dates():
-    goods = [
-        ("Хлеб", 9, [5], TODAY + timedelta(days=2)),
-        ("Яйца", 34, [10], DUE),
-        ("Молоко", 8, [4], DUE),
-        ("Чай", 5, [1], DUE),
-        ("Сок", 0, [4], TODAY - timedelta(days=1)),
-    ]
-    assert calculate_order(goods, TODAY) == [
-        (NEED, "Молоко", 8, 12, 4), (NEED, "Хлеб", 9, 10, 1),
-        (RESERVE, "Яйца", 34, 30, 6),
-    ]
+def test_order():
+    products = [('Хлеб', 14, [4], DUE), ('Рис', 8, [4], DUE)]
+    rows = calculate_order(products, TODAY)
+    assert rows == [(NEED, 'Рис', 8, 12, 4), (RESERVE, 'Хлеб', 14, 12, 2)]

@@ -4,6 +4,25 @@ from typing import Optional
 from core.inventory import NEED, RESERVE, OrderRow, Product
 
 
+def parse_money(text):
+    parts = text.strip().replace(",", ".").split(".")
+    if len(parts) > 2 or not all(part.isascii() and part.isdigit() for part in parts):
+        raise ValueError("Введите сумму в рублях, например 70 или 70,50.")
+    kopecks = 0
+    if len(parts) == 2:
+        if len(parts[1]) > 2:
+            raise ValueError("У суммы может быть не больше двух знаков после запятой.")
+        kopecks = int(parts[1].ljust(2, "0"))
+    return int(parts[0]) * 100 + kopecks
+
+
+def money_text(kopecks):
+    rubles, rest = divmod(kopecks, 100)
+    if rest == 0:
+        return str(rubles)
+    return f"{rubles},{rest:02d}"
+
+
 def parse_delivery_date(text: str, today: date) -> date:
     try:
         days = int(text)

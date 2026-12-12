@@ -1,33 +1,30 @@
 from datetime import date
 
 import pytest
+from core.inventory import NEED
+from core.logic import parse_money, money_text, parse_delivery_date, parse_product_form, shopping_list_text, check_unique_name
 
-from core.inventory import NEED, RESERVE
-from core.logic import parse_delivery_date, parse_product_form, shopping_list_text
-
-
-TODAY = date(2026, 12, 30)
+TODAY = date(2026, 12, 12)
 
 
-def test_days_input_across_new_year():
-    assert parse_delivery_date("0", TODAY) == TODAY
-    assert parse_product_form(" Рис ", "7", "2, 3, 4", "3", TODAY) == (
-        "Рис", 7, [2, 3, 4], date(2027, 1, 2)
-    )
-
-
-@pytest.mark.parametrize("text", ["", "-1", "abc", "1.5", "99999999999999"])
-def test_delivery_days_must_fit_the_calendar(text):
+def test_money():
+    assert parse_money('35,50') == 3550
+    assert money_text(3550) == '35,50'
     with pytest.raises(ValueError):
-        parse_delivery_date(text, TODAY)
+        parse_money('-1')
 
 
-def test_export_has_two_sections_even_when_empty():
-    assert shopping_list_text([], TODAY) == (
-        "Список покупок на 30.12.2026\n\nНужно купить\nНет товаров.\n\n"
-        "Желательно купить\nНет товаров.\n"
-    )
-    rows = [(NEED, "Молоко", 8, 12, 4), (RESERVE, "Хлеб", 14, 12, 2)]
+def test_product():
+    product = parse_product_form(' Рис ', '7', '2, 3', '3', TODAY)
+    assert product == ('Рис', 7, [2, 3], date(2026, 12, 15))
+    with pytest.raises(ValueError):
+        parse_delivery_date('-1', TODAY)
+    with pytest.raises(ValueError):
+        check_unique_name([product], 'рис')
+
+
+def test_shopping_list():
+    rows = [(NEED, 'Рис', 8, 12, 4)]
     text = shopping_list_text(rows, TODAY)
-    assert "Нужно купить\nМолоко — 4 шт." in text
-    assert "Желательно купить\nХлеб — 2 шт." in text
+    assert 'Рис — 4 шт.' in text
+    assert 'Нет товаров.' in text

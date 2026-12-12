@@ -1,15 +1,13 @@
 from datetime import date
 from typing import Optional
 
-# Название, остаток, продажи по дням, дата поставки.
-# У товаров из старого CSV дата ещё не задана.
 Product = tuple[str, int, list[int], Optional[date]]
 
 NEED = "Нужно купить"
 RESERVE = "Желательно купить"
 ENOUGH = "Хватит с запасом"
 EXPIRED = "Обновите срок поставки"
-OrderRow = tuple[str, str, int, int, int]  # раздел, название, остаток, прогноз, докупить
+OrderRow = tuple[str, str, int, int, int]
 
 
 def forecast_demand(sales: list[int], delivery_days: int) -> int:
@@ -31,7 +29,6 @@ def days_of_cover(stock: int, sales: list[int]) -> Optional[tuple[int, int]]:
 
 
 def assess_stock(product: Product, today: date) -> tuple[str, int, int]:
-    """Вернуть статус, спрос до поставки и количество для списка покупок."""
     _, stock, sales, delivery = product
     if delivery is None or delivery < today:
         return EXPIRED, 0, 0
@@ -41,7 +38,6 @@ def assess_stock(product: Product, today: date) -> tuple[str, int, int]:
     if stock < demand:
         return NEED, demand, demand - stock
 
-    # Округляем спрос за весь период сразу, включая дополнительный день.
     with_reserve = forecast_demand(sales, days + 1)
     if stock < with_reserve:
         return RESERVE, demand, with_reserve - stock
